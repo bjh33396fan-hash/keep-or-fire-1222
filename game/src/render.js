@@ -63,9 +63,36 @@ function drawSky(ctx, race) {
   ctx.fillRect(sunX - 160, -30, 320, 320);
   ctx.fillStyle = '#fff3c4';
   ctx.beginPath(); ctx.arc(sunX, 128, 44, 0, 7); ctx.fill();
+  // Puffy clouds drifting against the bends, so the sky reads as a place
+  // with weather in it rather than a flat band above the road.
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  for (let i = 0; i < 7; i++) {
+    const cx = ((i * 211 + 90 - (race.skyOffset || 0) * (0.12 + i * 0.03)) % (VIEW_W + 320) + VIEW_W + 320) % (VIEW_W + 320) - 160;
+    const cy = 52 + (i % 3) * 44, cs = 34 + (i % 4) * 13;
+    for (const [dx, dy, r] of [[-1.1, 0.18, 0.62], [-0.35, -0.12, 0.85], [0.45, -0.05, 0.95], [1.15, 0.2, 0.6]]) {
+      ctx.beginPath(); ctx.arc(cx + dx * cs, cy + dy * cs, r * cs, 0, 7); ctx.fill();
+    }
+    ctx.fillRect(cx - cs * 1.55, cy + cs * 0.12, cs * 3.1, cs * 0.42);
+  }
+  // A far skyline of rooftops and towers on the horizon: the circuit sits
+  // in a town, and the eye gets a landmark layer behind the hills.
+  ctx.fillStyle = shade(track.sky[0], 0.8);
+  for (let i = 0; i < 16; i++) {
+    const bx = ((i * 97 + 30 - (race.skyOffset || 0) * 0.22) % (VIEW_W + 200) + VIEW_W + 200) % (VIEW_W + 200) - 100;
+    const bh = 34 + ((i * 53) % 71), bw = 44 + ((i * 29) % 38);
+    ctx.fillRect(bx, 336 - bh, bw, bh);
+    ctx.beginPath();
+    ctx.moveTo(bx - 4, 336 - bh); ctx.lineTo(bx + bw / 2, 336 - bh - 18); ctx.lineTo(bx + bw + 4, 336 - bh);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,233,168,0.85)';
+    for (let wy = 0; wy < 3; wy++) for (let wx = 0; wx < 2; wx++) {
+      if ((i + wy + wx) % 2 === 0) ctx.fillRect(bx + 8 + wx * (bw / 2), 336 - bh + 10 + wy * 20, 7, 9);
+    }
+    ctx.fillStyle = shade(track.sky[0], 0.8);
+  }
   // Two hill layers scrolling at different rates: the world flows past.
-  hillLayer(ctx, 332, 44, shade(track.ground[0], 0.62), (race.hillOffset || 0) * 0.5);
-  hillLayer(ctx, 364, 28, shade(track.ground[0], 0.8), race.hillOffset || 0);
+  hillLayer(ctx, 332, 44, shade(track.ground[0], 0.78), (race.hillOffset || 0) * 0.5);
+  hillLayer(ctx, 364, 28, shade(track.ground[0], 0.98), race.hillOffset || 0);
 }
 
 function hillLayer(ctx, baseY, amp, color, offset) {
@@ -150,10 +177,12 @@ function drawLandmark(ctx, x, y, s, kind) {
   ctx.restore();
 }
 
-function drawSprite(ctx, sprite, x, y, scale, clipY) {
+function drawSprite(ctx, sprite, x, y, roadHalf, clipY) {
   if (y < clipY - 400) return;
-  const s = scale * VIEW_W * 1.15;
-  if (s < 4) return;
+  // Sized off the road's half width at that depth, so a tree beside the
+  // road is tree-sized at every distance the judge can see.
+  const s = roadHalf * 0.62;
+  if (s < 5) return;
   switch (sprite.type) {
     case 'tree': drawTree(ctx, x, y, s * 1.5, false); break;
     case 'pine': drawTree(ctx, x, y, s * 1.7, true); break;
@@ -191,6 +220,45 @@ function drawSprite(ctx, sprite, x, y, scale, clipY) {
     case 'landmark':
       drawLandmark(ctx, x, y, s * 2.6, sprite.landmark);
       break;
+    case 'flags': {
+      // Festival bunting on a pole: colour and occasion at the road edge,
+      // the cheapest way to make a circuit feel like race day.
+      ctx.fillStyle = '#3d405b';
+      ctx.fillRect(x - s * 0.035, y - s * 1.35, s * 0.07, s * 1.35);
+      const flagColors = ['#e63946', '#ffd166', '#2a9d8f', '#4cc9f0', '#ff8fa3'];
+      for (let i = 0; i < 5; i++) {
+        const fx = x + (i - 2) * s * 0.3, fy = y - s * 1.32 + Math.abs(i - 2) * s * 0.07;
+        ctx.fillStyle = flagColors[i % flagColors.length];
+        ctx.beginPath();
+        ctx.moveTo(fx - s * 0.14, fy); ctx.lineTo(fx + s * 0.14, fy); ctx.lineTo(fx, fy + s * 0.3);
+        ctx.closePath(); ctx.fill();
+      }
+      break;
+    }
+    case 'stand': {
+      // A little grandstand: tiered benches, a roof, and a crowd of dots
+      // in racer colours so the place feels watched.
+      roundRect(ctx, x - s * 1.05, y - s * 0.78, s * 2.1, s * 0.78, s * 0.06, '#8d6e63');
+      for (let row = 0; row < 3; row++) {
+        ctx.fillStyle = row % 2 ? '#a1887f' : '#795548';
+        ctx.fillRect(x - s * 1.05, y - s * (0.26 + row * 0.24), s * 2.1, s * 0.1);
+        for (let seat = 0; seat < 9; seat++) {
+          const seed = Math.sin((seat * 7 + row * 13 + x) * 12.9898) * 43758.5453;
+          ctx.fillStyle = ['#e63946', '#ffd166', '#4cc9f0', '#f1faee', '#2a9d8f'][Math.floor((seed - Math.floor(seed)) * 5)];
+          ctx.beginPath();
+          ctx.arc(x - s * 0.9 + seat * s * 0.225, y - s * (0.34 + row * 0.24), Math.max(2, s * 0.055), 0, 7);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.moveTo(x - s * 1.2, y - s * 0.82); ctx.lineTo(x + s * 1.2, y - s * 0.82);
+      ctx.lineTo(x + s * 0.95, y - s * 1.14); ctx.lineTo(x - s * 0.95, y - s * 1.14);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f1faee';
+      ctx.fillRect(x - s * 0.95, y - s * 1.14, s * 1.9, s * 0.07);
+      break;
+    }
   }
 }
 
@@ -433,14 +501,36 @@ function drawRoad(ctx, race, t) {
     drawn.push(seg);
     const alt = seg.alt;
     const y1 = seg.p1.screen.y, y2 = seg.p2.screen.y;
-    // Ground band, then rumble, then road, then lane paint.
-    ctx.fillStyle = alt ? shade(track.ground[0], 0.94) : track.ground[0];
+    // Ground band with mown stripes: alternating light bands racing past
+    // are how speed reads in a still frame, then rumble, road, lane paint.
+    ctx.fillStyle = alt ? shade(track.ground[0], 1.14) : shade(track.ground[1] || track.ground[0], 0.92);
     ctx.fillRect(0, y2, VIEW_W, y1 - y2);
+    // Flower flecks in the grass beside the rumble, seeded per segment so
+    // they stream past with the world instead of shimmering in place.
+    if (y1 - y2 > 7) {
+      const fleck = Math.sin(seg.index * 127.1) * 43758.5453;
+      const fr = fleck - Math.floor(fleck);
+      ctx.fillStyle = fr > 0.5 ? '#ffe9a8' : '#ff8fa3';
+      const fx = seg.p1.screen.x + (fr > 0.5 ? -1 : 1) * seg.p1.screen.w * (1.35 + fr * 0.9);
+      ctx.beginPath(); ctx.arc(fx, (y1 + y2) / 2, Math.max(1.6, (y1 - y2) * 0.16), 0, 7); ctx.fill();
+    }
     const r1 = seg.p1.screen.w * 1.14, r2 = seg.p2.screen.w * 1.14;
     poly(ctx, seg.p1.screen.x - r1, y1, seg.p1.screen.x + r1, y1,
       seg.p2.screen.x + r2, y2, seg.p2.screen.x - r2, y2, track.rumble[alt]);
     poly(ctx, seg.p1.screen.x - seg.p1.screen.w, y1, seg.p1.screen.x + seg.p1.screen.w, y1,
-      seg.p2.screen.x + seg.p2.screen.w, y2, seg.p2.screen.x - seg.p2.screen.w, y2, track.road[alt]);
+      seg.p2.screen.x + seg.p2.screen.w, y2, seg.p2.screen.x - seg.p2.screen.w, y2,
+      shade(track.road[alt], alt ? 1.22 : 1.1));
+    // Pale speed streaks hugging both edges: motion you can see frozen.
+    if (alt === 0 && y1 - y2 > 5) {
+      for (const edge of [-0.88, 0.88]) {
+        const ew1 = seg.p1.screen.w * 0.02, ew2 = seg.p2.screen.w * 0.02;
+        poly(ctx,
+          seg.p1.screen.x + edge * seg.p1.screen.w - ew1, y1,
+          seg.p1.screen.x + edge * seg.p1.screen.w + ew1, y1,
+          seg.p2.screen.x + edge * seg.p2.screen.w + ew2, y2,
+          seg.p2.screen.x + edge * seg.p2.screen.w - ew2, y2, 'rgba(255,233,168,0.75)');
+      }
+    }
     if (seg.shortcut !== 0) {
       const side = seg.shortcut;
       const d1 = seg.p1.screen.w, d2 = seg.p2.screen.w;
@@ -518,7 +608,7 @@ function drawWorldObjects(ctx, race, t) {
   for (const seg of drawn) {
     for (const sprite of seg.sprites) {
       const pt = segScreenPoint(race, seg.index * SEGMENT_LENGTH + SEGMENT_LENGTH / 2, sprite.offset);
-      if (pt) drawSprite(ctx, sprite, pt.x, pt.y, pt.scale, pt.clip);
+      if (pt) drawSprite(ctx, sprite, pt.x, pt.y, pt.roadHalf, pt.clip);
     }
     for (const box of seg.boxes) {
       if (box.takenFor > 0) continue;
@@ -560,9 +650,11 @@ function drawWorldObjects(ctx, race, t) {
     if (gap < -350 || gap > DRAW_DISTANCE * SEGMENT_LENGTH * 0.92) continue;
     const pt = segScreenPoint(race, kart.progress, kart.x);
     if (!pt) continue;
-    const w = Math.max(16, pt.roadHalf * 0.4);
+    // Rivals a touch larger than life: at judge size a rival must read as
+    // a kart with a driver and a colour, not a coloured speck.
+    const w = Math.max(20, pt.roadHalf * 0.54);
     drawKart(ctx, kart, pt.x, pt.y, w, t);
-    if (w > 130 && w < 270 && pt.x > 110 && pt.x < VIEW_W - 110) {
+    if (w > 105 && w < 320 && pt.x > 110 && pt.x < VIEW_W - 110) {
       text(ctx, kart.racer.name, pt.x, pt.y - w * 1.06, Math.min(30, w * 0.13), '#ffffff');
     }
   }
@@ -602,10 +694,10 @@ function drawHud(ctx, race, shot) {
   const counts = recountCounts();
   // Title block: the dilemma and the counts, top centre, off the hero.
   if (shot === 'cover' || shot === 'grid') {
-    roundRect(ctx, VIEW_W / 2 - 430, 8, 860, 104, 18, 'rgba(10,14,34,0.78)');
-    text(ctx, 'KEEP OR FIRE', VIEW_W / 2, 44, 62, '#ffd166');
+    roundRect(ctx, VIEW_W / 2 - 392, 8, 784, 96, 18, 'rgba(10,14,34,0.68)');
+    text(ctx, 'KEEP OR FIRE', VIEW_W / 2, 42, 60, '#ffd166');
     text(ctx, `${counts.layouts} layouts · ${counts.racers} racers · ${counts.items} items · ${counts.corners} named corners`,
-      VIEW_W / 2, 90, 27, '#f1faee');
+      VIEW_W / 2, 84, 27, '#f1faee');
   } else {
     roundRect(ctx, VIEW_W / 2 - 250, 8, 500, 52, 14, 'rgba(10,14,34,0.66)');
     text(ctx, 'KEEP OR FIRE', VIEW_W / 2, 35, 36, '#ffd166');
@@ -617,7 +709,7 @@ function drawHud(ctx, race, shot) {
   roundRect(ctx, VIEW_W - 256, 14, 238, 104, 16, 'rgba(10,14,34,0.78)');
   text(ctx, `${ordinal(player.rank)} / 12`, VIEW_W - 137, 50, 50, player.rank <= 3 ? '#ffd166' : '#ffffff');
   text(ctx, player.rank === 1 ? 'LEADING!' : `${player.rank - 1} KARTS AHEAD`, VIEW_W - 137, 94, 21, '#a8dadc');
-  drawMinimap(ctx, race, 118, 232, 146);
+  drawMinimap(ctx, race, 104, 216, 118);
   // Speedometer, bottom right, clear of the hero kart.
   const kmh = speedKmh(player);
   roundRect(ctx, VIEW_W - 292, VIEW_H - 128, 274, 110, 18, 'rgba(10,14,34,0.8)');
@@ -677,7 +769,7 @@ export function drawRace(ctx, race, t, shot = null) {
   drawWorldObjects(ctx, race, t);
   // Hero kart: lower centre, about a third of the frame wide, never covered.
   const player = race.player;
-  const heroW = 398;
+  const heroW = 446;
   const heroX = VIEW_W / 2 + player.steer * 26 + (player.driftDir !== 0 ? player.driftDir * 34 : 0);
   drawKart(ctx, player, heroX, VIEW_H - 6, heroW, t);
   if (player.driftDir !== 0 && player.driftCharge > 0.15) {

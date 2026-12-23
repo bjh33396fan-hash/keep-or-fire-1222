@@ -101,13 +101,20 @@ export function buildTrack(trackIndex, reverse = false) {
   }
   segments[cutStart - 4].sprites.push({ type: 'shortcut-arrow', offset: cutSide * 1.9 });
 
-  // Roadside dressing: trees, rocks, lamps, billboards naming the place,
-  // and the track landmark standing big beside the start straight.
+  // Roadside dressing, dense enough that every frame is full: trees on
+  // both verges, festival bunting, grandstands with crowds, lamps,
+  // billboards naming the place, and the landmark by the start straight.
   segments.forEach((seg, i) => {
     const r = seeded(i * 3 + trackIndex * 101);
-    if (i % 7 === 0 && r > 0.25) {
-      seg.sprites.push({ type: r > 0.72 ? 'pine' : 'tree', offset: (r > 0.5 ? 1 : -1) * (2.4 + r * 2.2) });
+    const r2 = seeded(i * 7 + trackIndex * 57 + 13);
+    if (i % 4 === 0 && r > 0.18) {
+      seg.sprites.push({ type: r > 0.72 ? 'pine' : 'tree', offset: (r > 0.5 ? 1 : -1) * (1.55 + r * 1.1) });
     }
+    if (i % 6 === 3 && r2 > 0.3) {
+      seg.sprites.push({ type: r2 > 0.75 ? 'pine' : 'tree', offset: (r2 > 0.5 ? -1 : 1) * (1.9 + r2 * 1.6) });
+    }
+    if (i % 9 === 4) seg.sprites.push({ type: 'flags', offset: i % 18 === 4 ? -1.5 : 1.5 });
+    if (i % 53 === 18) seg.sprites.push({ type: 'stand', offset: i % 106 === 18 ? -3.3 : 3.3 });
     if (i % 23 === 5) seg.sprites.push({ type: 'lamp', offset: i % 46 === 5 ? -1.7 : 1.7 });
     if (i % 61 === 20) seg.sprites.push({ type: 'billboard', offset: i % 122 === 20 ? -3.1 : 3.1, name: track.name });
     if (i % 37 === 11) seg.sprites.push({ type: 'rock', offset: (i % 74 === 11 ? 1 : -1) * 2.0 });

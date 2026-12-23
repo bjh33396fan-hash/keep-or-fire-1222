@@ -137,10 +137,12 @@ function setupShot(name) {
   const player = race.player;
   const length = race.built.length;
   if (name === 'cover') {
-    // Mid-drift on lap 2, ink pot held long enough for the full +18,
-    // nine rivals ahead, item-box row coming up, choice card live.
+    // Mid-drift on lap 2 in third, ink pot held long enough for the full
+    // +18: two big rivals right ahead to fire at, two more alongside
+    // behind, item-box row coming up, choice card live. A fight for the
+    // lead reads better than a queue of distant specks.
     race.state = 'racing';
-    player.progress = length + 1066 * 200;
+    player.progress = length + 1076 * 200;
     player.x = -0.12;
     player.speed = 13600;
     player.steer = 1;
@@ -149,15 +151,18 @@ function setupShot(name) {
     player.item = { id: 'ink', heldFor: 3.4 };
     player.lap = 2;
     placeRivalsAhead([
-      [1080, -0.52], [1600, 0.44], [2220, -0.08], [2980, 0.62], [3920, -0.62],
-      [5050, 0.12], [6400, -0.38], [7950, 0.5], [9650, -0.15],
+      [1150, -0.55], [1850, 0.48],
     ]);
     const rivals = race.karts.filter((k) => !k.isPlayer);
+    rivals[2].progress = player.progress - 330;
+    rivals[2].x = -0.92;
+    rivals[3].progress = player.progress - 430;
+    rivals[3].x = 0.95;
     rivals[1].item = { id: 'bell', heldFor: 1.2 };
-    rivals[3].item = { id: 'kite', heldFor: 0.4 };
+    rivals[0].item = { id: 'kite', heldFor: 0.4 };
     rivals[0].driftDir = 1;
     rivals[0].driftCharge = 1.0;
-    say(race, 'NINE AHEAD — INK HELD, +18 IN HAND', 99);
+    say(race, 'TWO AHEAD — INK HELD, +18 IN HAND', 99);
   } else if (name === 'grid') {
     race.state = 'countdown';
     race.countdown = 2.0;
